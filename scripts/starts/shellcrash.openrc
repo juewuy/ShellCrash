@@ -28,7 +28,7 @@ start() {
     fi
 	
     # 确定运行用户：shellcrash 或 root
-    if grep -q 'shellcrash:x:0:7890' /etc/passwd; then
+    if grep -q '^shellcrash:[x!]:0:7890:' /etc/passwd; then
         runuser="shellcrash"
     else
         runuser="root"
