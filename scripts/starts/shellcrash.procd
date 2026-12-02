@@ -16,7 +16,7 @@ start_service() {
 		"$CRASHDIR"/starts/fw_start.sh #主旁转发
 	else
 		#本机代理用户
-		[ -n "$(grep 'shellcrash:x:0:7890' /etc/passwd)" ] && USER=shellcrash || USER=root
+		grep -q '^shellcrash:[x!]:0:7890:' /etc/passwd && USER=shellcrash || USER=root
 		#检测必须文件
 		"$CRASHDIR"/starts/bfstart.sh
 		if [ "$?" = "0" ]; then
