@@ -116,17 +116,100 @@ _web_save_extract_selectors() {
         bad = 1
         exit 1
     }
+    function utf8_cp(cp,    b1, b2, b3, b4) {
+        if (cp < 128) return sprintf("%c", cp)
+        if (cp < 2048) {
+            b1 = 192 + int(cp / 64)
+            b2 = 128 + (cp % 64)
+            return sprintf("%c%c", b1, b2)
+        }
+        if (cp < 65536) {
+            b1 = 224 + int(cp / 4096)
+            b2 = 128 + (int(cp / 64) % 64)
+            b3 = 128 + (cp % 64)
+            return sprintf("%c%c%c", b1, b2, b3)
+        }
+        b1 = 240 + int(cp / 262144)
+        b2 = 128 + (int(cp / 4096) % 64)
+        b3 = 128 + (int(cp / 64) % 64)
+        b4 = 128 + (cp % 64)
+        return sprintf("%c%c%c%c", b1, b2, b3, b4)
+    }
+    function hex4(h,    i, ch, v) {
+        if (length(h) != 4) fail()
+        v = 0
+        for (i = 1; i <= 4; i++) {
+            ch = substr(h, i, 1)
+            if (!(ch in HEX)) fail()
+            v = v * 16 + HEX[ch]
+        }
+        return v
+    }
+    # strict_line=1：用于持久化组名，拒绝含 LF/CR/NUL（无法由单行 configs/web_save 无歧义表示）
+    # strict_line=0：用于键名/类型/默认值语义比较，将 NUL 与 U+0001 映射为无冲突双字节哨兵
+    function json_decode(s, strict_line,    res, rest, pos, c, cp, lo) {
+        if (index(s, "\\") == 0) return s
+        res = ""
+        rest = s
+        while ((pos = index(rest, "\\")) > 0) {
+            if (pos > 1) res = res substr(rest, 1, pos - 1)
+            c = substr(rest, pos + 1, 1)
+            rest = substr(rest, pos + 2)
+            if (c == "\"" || c == "\\" || c == "/") res = res c
+            else if (c == "b") res = res "\b"
+            else if (c == "f") res = res "\f"
+            else if (c == "t") res = res "\t"
+            else if (c == "n") {
+                if (strict_line) fail()
+                res = res "\n"
+            } else if (c == "r") {
+                if (strict_line) fail()
+                res = res "\r"
+            } else if (c == "u") {
+                cp = hex4(substr(rest, 1, 4))
+                rest = substr(rest, 5)
+                if (cp >= 55296 && cp <= 56319) {
+                    if (substr(rest, 1, 2) == "\\u" && length(rest) >= 6) {
+                        lo = hex4(substr(rest, 3, 4))
+                        if (lo >= 56320 && lo <= 57343) {
+                            cp = 65536 + (cp - 55296) * 1024 + (lo - 56320)
+                            rest = substr(rest, 7)
+                        } else {
+                            cp = 65533
+                        }
+                    } else {
+                        cp = 65533
+                    }
+                } else if (cp >= 56320 && cp <= 57343) {
+                    cp = 65533
+                }
+                if (cp == 0) {
+                    if (strict_line) fail()
+                    res = res "\001" "0"
+                } else if (cp == 1 && !strict_line) {
+                    res = res "\001" "1"
+                } else if ((cp == 10 || cp == 13) && strict_line) {
+                    fail()
+                } else {
+                    res = res utf8_cp(cp)
+                }
+            } else {
+                fail()
+            }
+        }
+        return res rest
+    }
     function after_val() {
         expect = (depth == 0) ? "eof" : (stype[depth] == "{" ? "obj_next" : "arr_next")
     }
     function finish_token() {
         if (tok_mode == "str") {
             if (expect == "obj_key_or_end" || expect == "obj_key") {
-                cur_key[depth] = tok_cap ? tok_buf : ""
+                cur_key[depth] = tok_cap ? json_decode(tok_buf, 0) : ""
                 expect = "colon"
             } else {
                 if (entry_depth > 0 && depth == entry_depth) {
-                    if (tok_key == "type") p_type = tok_buf
+                    if (tok_key == "type") p_type = json_decode(tok_buf, 0)
                     else if (tok_key == "name") p_name = tok_buf
                     else if (tok_key == "now") p_now = tok_buf
                 } else if (all_depth > 0 && depth == all_depth) {
@@ -150,14 +233,16 @@ _web_save_extract_selectors() {
         tok_mode = ""
         tok_buf = ""
     }
-    function close_container(kind) {
+    function close_container(kind,    group, rec) {
         if (kind == "}") {
             if (depth == entry_depth) {
                 if (p_type == "") fail()
                 if (p_type == "Selector") {
                     if (p_name == "" || p_now == "" || !have_def) fail()
-                    if (p_def != p_now) {
-                        rec = p_name "," p_now
+                    if (("@" json_decode(p_def, 0)) != ("@" json_decode(p_now, 0))) {
+                        group = json_decode(p_name, 1)
+                        if (group == "") fail()
+                        rec = group "," p_now
                         print rec > out
                         bytes += length(rec) + 1
                     }
@@ -326,6 +411,10 @@ _web_save_extract_selectors() {
         depth = 0; expect = "val"; saw_proxies = 0; proxies_depth = 0
         entry_depth = 0; all_depth = 0; tok_mode = ""; tok_buf = ""
         in_esc = 0; u_left = 0; bad = 0; bytes = 0
+        split("0 1 2 3 4 5 6 7 8 9 a b c d e f", _hd, " ")
+        for (_i = 1; _i <= 16; _i++) HEX[_hd[_i]] = _i - 1
+        split("A B C D E F", _hu, " ")
+        for (_i = 1; _i <= 6; _i++) HEX[_hu[_i]] = _i + 9
     }
     {
         ln = length($0)

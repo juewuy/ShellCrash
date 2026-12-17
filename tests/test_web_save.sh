@@ -404,7 +404,7 @@ EOF
 EXPECTED_SINGBOX="$SANDBOX/expected_singbox"
 printf '选路组,节点{}带:{符号\n' >"$EXPECTED_SINGBOX"
 
-# 转义序列恰好横跨 256 B 与 16384 B 分块边界
+# 转义序列恰好横跨 256 B 与 16384 B 分块边界（含被解码的组名与保留转义的节点名）
 BOUNDARY_ESC_JSON="$SANDBOX/boundary_esc.json"
 awk 'BEGIN {
     p1 = "{\"proxies\":{\"p1\":{\"type\":\"Direct\",\"name\":\"p1\",\"note\":\""
@@ -413,14 +413,100 @@ awk 'BEGIN {
     s = p1
     for (i = 0; i < pad1; i++) s = s "a"
     s = s "\\\"mid"
-    # 再让 \u0041 恰好横跨第 16384 字节边界（\u00 在前块，41 在后块）
-    pad2 = 16384 - length(s) - 4
+    # 再让组名里的 \u0026 恰好横跨第 16384 字节边界（\u00 在前块，26 在后块）
+    prefix2 = "\"},\"g\":{\"type\":\"Selector\",\"all\":[\"a\",\"b\\\\c\"],\"now\":\"b\\\\c\",\"name\":\""
+    pad2 = 16384 - length(s) - length(prefix2) - 4
     for (i = 0; i < pad2; i++) s = s "b"
-    s = s "\\u0041end\"},\"g\":{\"type\":\"Selector\",\"name\":\"g\",\"all\":[\"a\",\"b\\\\c\"],\"now\":\"b\\\\c\"}}}"
+    s = s prefix2 "\\u0026g\\\\1\"}}}"
     printf "%s", s
 }' >"$BOUNDARY_ESC_JSON"
 EXPECTED_BOUNDARY_ESC="$SANDBOX/expected_boundary_esc"
-printf 'g,b\\\\c\n' >"$EXPECTED_BOUNDARY_ESC"
+cat <<'EOF' >"$EXPECTED_BOUNDARY_ESC"
+&g\1,b\\c
+EOF
+
+# 组名解码、节点名保留 JSON 转义、UTF-8/代理对与未配对代理处理
+ESCAPED_GROUPS_JSON="$SANDBOX/escaped_groups.json"
+cat <<'EOF' >"$ESCAPED_GROUPS_JSON"
+{"proxies":{
+  "1":{"type":"Selector","name":"group\\custom","all":["DIRECT","REJECT"],"now":"REJECT"},
+  "2":{"type":"Selector","name":"group\\\\double","all":["DIRECT","REJECT"],"now":"REJECT"},
+  "3":{"type":"Selector","name":"group\\new","all":["DIRECT","REJECT"],"now":"REJECT"},
+  "4":{"type":"Selector","name":"Netflix \u0026 HBO","all":["DIRECT","node \u0026 2"],"now":"node \u0026 2"},
+  "5":{"type":"Selector","name":"A-\u003eB","all":["DIRECT","node\"A\\B"],"now":"node\"A\\B"},
+  "6":{"type":"Selector","name":"\u003cGroup\u003e","all":["DIRECT","b\/c"],"now":"b\/c"},
+  "7":{"type":"Selector","name":"g\"q","all":["DIRECT","REJECT"],"now":"REJECT"},
+  "8":{"type":"Selector","name":"a\/b","all":["DIRECT","REJECT"],"now":"REJECT"},
+  "9":{"type":"Selector","name":"\u4e2d\u6587 \uD83D\uDE80","all":["DIRECT","REJECT"],"now":"REJECT"},
+  "10":{"type":"Selector","name":"\ud83d\ude00","all":["DIRECT","REJECT"],"now":"REJECT"},
+  "11":{"type":"Selector","name":"\uD800\u0041","all":["DIRECT","REJECT"],"now":"REJECT"},
+  "12":{"type":"Selector","name":"\uD800\uD800\uDC00","all":["DIRECT","REJECT"],"now":"REJECT"},
+  "13":{"type":"Selector","name":"\uDC00\uD800","all":["DIRECT","REJECT"],"now":"REJECT"},
+  "14":{"type":"Selector","name":"\\u0041","all":["DIRECT","REJECT"],"now":"REJECT"}
+}}
+EOF
+EXPECTED_ESCAPED_GROUPS="$SANDBOX/expected_escaped_groups"
+LC_ALL=C awk 'BEGIN {
+    fffd = sprintf("%c%c%c", 239, 191, 189)
+    u10000 = sprintf("%c%c%c%c", 240, 144, 128, 128)
+    print "group\\custom,REJECT"
+    print "group\\\\double,REJECT"
+    print "group\\new,REJECT"
+    print "Netflix & HBO,node \\u0026 2"
+    print "A->B,node\\\"A\\\\B"
+    print "<Group>,b\\/c"
+    print "g\"q,REJECT"
+    print "a/b,REJECT"
+    print "中文 🚀,REJECT"
+    print "😀,REJECT"
+    print fffd "A,REJECT"
+    print fffd u10000 ",REJECT"
+    print fffd fffd ",REJECT"
+    print "\\u0041,REJECT"
+}' >"$EXPECTED_ESCAPED_GROUPS"
+
+# 键名/类型含 \uXXXX 转义，以及 "01" 与 "1" 强制字符串比较
+ESCAPED_KEYS_JSON="$SANDBOX/escaped_keys.json"
+cat <<'EOF' >"$ESCAPED_KEYS_JSON"
+{"\u0070roxies":{"g":{"\u0074ype":"Sele\u0063tor","\u006eame":"group\\custom","\u0061ll":["01","1"],"\u006eow":"1"}}}
+EOF
+EXPECTED_ESCAPED_KEYS="$SANDBOX/expected_escaped_keys"
+cat <<'EOF' >"$EXPECTED_ESCAPED_KEYS"
+group\custom,1
+EOF
+
+# 默认值语义比较（不同 JSON 写法等价不写入；控制字符/NUL/哨兵边界保持区分；默认项含换行不阻塞其他组）
+SEMANTIC_CMP_JSON="$SANDBOX/semantic_cmp.json"
+cat <<'EOF' >"$SEMANTIC_CMP_JSON"
+{"proxies":{
+  "eq1":{"type":"Selector","name":"eq1","all":["A&B","C"],"now":"A\u0026B"},
+  "eq2":{"type":"Selector","name":"eq2","all":["A/B","C"],"now":"A\/B"},
+  "eq3":{"type":"Selector","name":"eq3","all":["\u4e2d","C"],"now":"中"},
+  "def_lf":{"type":"Selector","name":"def\nonly","all":["x","y"],"now":"x"},
+  "g4":{"type":"Selector","name":"g4","all":["a\\nb","a\nb"],"now":"a\nb"},
+  "g5":{"type":"Selector","name":"g5","all":["a\u0000b","a\u00010b"],"now":"a\u00010b"},
+  "g6":{"type":"Selector","name":"g6","all":["a\u0000b","a\\u0000b"],"now":"a\\u0000b"}
+}}
+EOF
+EXPECTED_SEMANTIC_CMP="$SANDBOX/expected_semantic_cmp"
+cat <<'EOF' >"$EXPECTED_SEMANTIC_CMP"
+g4,a\nb
+g5,a\u00010b
+g6,a\\u0000b
+EOF
+
+# 不可在单行 configs/web_save 无歧义表示的非默认组名（LF/CR/NUL）应拒绝提交并保留原配置
+GROUP_LF_JSON="$SANDBOX/group_lf.json"
+printf '{"proxies":{"g":{"type":"Selector","name":"A\\nB","all":["DIRECT","REJECT"],"now":"REJECT"}}}\n' >"$GROUP_LF_JSON"
+
+GROUP_U000A_JSON="$SANDBOX/group_u000a.json"
+printf '{"proxies":{"g":{"type":"Selector","name":"A\\u000aB","all":["DIRECT","REJECT"],"now":"REJECT"}}}\n' >"$GROUP_U000A_JSON"
+
+GROUP_CR_JSON="$SANDBOX/group_cr.json"
+printf '{"proxies":{"g":{"type":"Selector","name":"A\\rB","all":["DIRECT","REJECT"],"now":"REJECT"}}}\n' >"$GROUP_CR_JSON"
+
+GROUP_NUL_JSON="$SANDBOX/group_nul.json"
+printf '{"proxies":{"g":{"type":"Selector","name":"A\\u0000B","all":["DIRECT","REJECT"],"now":"REJECT"}}}\n' >"$GROUP_NUL_JSON"
 
 EMPTY_EXPECTED="$SANDBOX/empty_expected"
 : >"$EMPTY_EXPECTED"
@@ -456,6 +542,13 @@ run_spec no_mktemp_fallback curl 0 200 0 "$LARGE_JSON" none 0 "$EXPECTED_LARGE" 
 run_spec huge_single_selector curl 0 200 0 "$HUGE_SINGLE_JSON" none 0 "$EXPECTED_HUGE_SINGLE"
 run_spec singbox_pretty_special curl 0 200 0 "$SINGBOX_JSON" none 0 "$EXPECTED_SINGBOX"
 run_spec escape_chunk_boundaries curl 0 200 0 "$BOUNDARY_ESC_JSON" none 0 "$EXPECTED_BOUNDARY_ESC"
+run_spec escaped_group_names_decoded curl 0 200 0 "$ESCAPED_GROUPS_JSON" none 0 "$EXPECTED_ESCAPED_GROUPS"
+run_spec escaped_keys_and_type curl 0 200 0 "$ESCAPED_KEYS_JSON" none 0 "$EXPECTED_ESCAPED_KEYS"
+run_spec semantic_default_compare curl 0 200 0 "$SEMANTIC_CMP_JSON" none 0 "$EXPECTED_SEMANTIC_CMP"
+run_spec unrepresentable_group_lf curl 0 200 0 "$GROUP_LF_JSON" keep 1 "$EMPTY_EXPECTED"
+run_spec unrepresentable_group_u000a curl 0 200 0 "$GROUP_U000A_JSON" keep 1 "$EMPTY_EXPECTED"
+run_spec unrepresentable_group_cr curl 0 200 0 "$GROUP_CR_JSON" keep 1 "$EMPTY_EXPECTED"
+run_spec unrepresentable_group_nul curl 0 200 0 "$GROUP_NUL_JSON" keep 1 "$EMPTY_EXPECTED"
 run_spec preserve_mode_0640 curl 0 200 0 "$LARGE_JSON" mode0640 0 "$EXPECTED_LARGE"
 run_spec replace_mode_0444 curl 0 200 0 "$LARGE_JSON" mode0444 0 "$EXPECTED_LARGE"
 run_spec target_is_dir curl 0 200 0 "$LARGE_JSON" dir 1 "$EMPTY_EXPECTED"
@@ -843,6 +936,52 @@ EOF
     cmp -s "$put_log" "$expected_put" || fail "roundtrip mismatch: $(cat "$put_log")"
 ); then
     printf 'PASS save_restore_roundtrip\n'
+else
+    failures=$((failures + 1))
+fi
+
+# 验证含反斜杠与 Go HTML 转义（\u0026/\u003e）的组名及转义节点名在 web_save -> web_restore 往返正确
+if (
+    case_name=save_restore_escaped_roundtrip
+    work="$SANDBOX/$case_name"
+    CRASHDIR="$work/crash"
+    TMPDIR="$work/tmp"
+    mock_bin="$work/bin"
+    mkdir -p "$CRASHDIR/configs" "$TMPDIR"
+    make_guarded_bin "$mock_bin" "$work/guard.log" ""
+    escaped_rt_json="$work/escaped_rt.json"
+    cat <<'EOF' >"$escaped_rt_json"
+{"proxies":{
+  "g1":{"type":"Selector","name":"group\\custom","all":["DIRECT","node\\custom"],"now":"node\\custom"},
+  "g2":{"type":"Selector","name":"Netflix \u0026 HBO","all":["DIRECT","node \u0026 2"],"now":"node \u0026 2"},
+  "g3":{"type":"Selector","name":"A-\u003eB","all":["DIRECT","node\"A\\B"],"now":"node\"A\\B"},
+  "g4":{"type":"Selector","name":"\u4e2d\u6587 \uD83D\uDE80","all":["DIRECT","REJECT"],"now":"REJECT"}
+}}
+EOF
+    install_mock_curl "$mock_bin" "$escaped_rt_json" 0 200 0 ""
+    orig_path=$PATH
+    PATH="$mock_bin"
+    export PATH
+    . "$ROOT/scripts/libs/web_save.sh"
+    . "$ROOT/scripts/libs/web_restore.sh"
+    web_save || fail "web_save failed"
+    put_log="$work/put.log"
+    put_save() {
+        printf '%s|%s\n' "$1" "$2" >>"$put_log"
+    }
+    web_restore
+    PATH=$orig_path
+    export PATH
+    expected_put="$work/expected_put"
+    cat <<'EOF' | sed "s|__PORT__|${db_port}|g" >"$expected_put"
+http://127.0.0.1:__PORT__/proxies/group\custom|{"name":"node\\custom"}
+http://127.0.0.1:__PORT__/proxies/Netflix%20&%20HBO|{"name":"node \u0026 2"}
+http://127.0.0.1:__PORT__/proxies/A->B|{"name":"node\"A\\B"}
+http://127.0.0.1:__PORT__/proxies/中文%20🚀|{"name":"REJECT"}
+EOF
+    cmp -s "$put_log" "$expected_put" || fail "escaped roundtrip mismatch: $(cat "$put_log")"
+); then
+    printf 'PASS save_restore_escaped_roundtrip\n'
 else
     failures=$((failures + 1))
 fi
