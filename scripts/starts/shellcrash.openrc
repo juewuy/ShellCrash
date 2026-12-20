@@ -41,6 +41,15 @@ start() {
         return
     fi
 
+    # 加载oixCloud运行时环境变量并清除注入检测变量
+    if [ -f "${CRASHDIR}"/configs/oix.env ]; then
+        . "${CRASHDIR}"/configs/oix.env
+        [ -z "$OIX_DEVICE_KEY_DIR" ] && OIX_DEVICE_KEY_DIR="${CRASHDIR}/configs/oix"
+        [ -z "$OIX_CLIENT" ] && OIX_CLIENT='openclash'
+        export OIX_TOKEN OIX_DEVICE_KEY_DIR OIX_CLIENT
+    fi
+    unset LD_PRELOAD LD_AUDIT DYLD_INSERT_LIBRARIES
+
     # 启动主程序（自动守护 + 自动重启）
     supervise-daemon "${name}" \
         --pidfile "${pidfile}" \

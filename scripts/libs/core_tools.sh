@@ -50,11 +50,11 @@ core_check(){
     core_unzip "$1" core_new
     sbcheck=$(echo "$crashcore" | grep 'singbox')
     v=''
-    if [ -n "$sbcheck" ] && "$TMPDIR"/core_new -h 2>&1 | grep -q 'sing-box'; then
-        v=$("$TMPDIR"/core_new version 2>/dev/null | grep version | awk '{print $3}')
+    if [ -n "$sbcheck" ] && (unset LD_PRELOAD LD_AUDIT DYLD_INSERT_LIBRARIES; "$TMPDIR"/core_new -h 2>&1) | grep -q 'sing-box'; then
+        v=$(unset LD_PRELOAD LD_AUDIT DYLD_INSERT_LIBRARIES; "$TMPDIR"/core_new version 2>/dev/null | grep version | awk '{print $3}')
         COMMAND='"$TMPDIR/CrashCore run -D $BINDIR -C $TMPDIR/jsons"'
-    elif [ -z "$sbcheck" ] && "$TMPDIR"/core_new -h 2>&1 | grep -q '\-t';then
-        v=$("$TMPDIR"/core_new -v 2>/dev/null | head -n 1 | sed 's/ linux.*//;s/.* //')
+    elif [ -z "$sbcheck" ] && (unset LD_PRELOAD LD_AUDIT DYLD_INSERT_LIBRARIES; "$TMPDIR"/core_new -h 2>&1) | grep -q '\-t';then
+        v=$(unset LD_PRELOAD LD_AUDIT DYLD_INSERT_LIBRARIES; "$TMPDIR"/core_new -v 2>/dev/null | head -n 1 | sed 's/ linux.*//;s/.* //')
         COMMAND='"$TMPDIR/CrashCore -d $BINDIR -f $TMPDIR/config.yaml"'
     fi
     if [ -z "$v" ]; then
@@ -78,6 +78,23 @@ core_check(){
             mv -f "$TMPDIR/core_new" "$TMPDIR/CrashCore"
         fi
         core_v="$v"
+        if echo "$core_v" | grep -q 'oix'; then
+            oix_core=ON
+            setconfig oix_core ON
+            if [ -n "$custcorelink" ]; then
+                _oix_arch=$(printf '%s\n' "$custcorelink" | sed -n 's#^.*/mihomo-linux-\([A-Za-z0-9._-]*\)-alpha-oix-[^/]*\.gz.*#\1#p')
+                if [ -n "$_oix_arch" ]; then
+                    oix_core_arch="$_oix_arch"
+                    setconfig oix_core_arch "$oix_core_arch"
+                    custcorelink=''
+                fi
+            fi
+        else
+            oix_core=''
+            oix_core_arch=''
+            setconfig oix_core
+            setconfig oix_core_arch
+        fi
         setconfig COMMAND "$COMMAND" "$CRASHDIR"/configs/command.env && . "$CRASHDIR"/configs/command.env
         setconfig crashcore "$crashcore"
         setconfig core_v "$core_v"
@@ -88,7 +105,12 @@ core_check(){
 core_webget(){
     . "$CRASHDIR"/libs/web_get_bin.sh
     . "$CRASHDIR"/libs/check_target.sh
-    if [ -z "$custcorelink" ];then
+    if [ -z "$custcorelink" ] && [ "$oix_core" = "ON" ];then
+        . "$CRASHDIR"/libs/oix_tools.sh
+        crashcore=meta
+        zip_type='gz'
+        oix_download_core_archive "$TMPDIR/Coretmp.gz"
+    elif [ -z "$custcorelink" ];then
         [ -z "$zip_type" ] && zip_type='tar.gz'
         #若环境适合裸存(见store_raw_worth_it，按典型核心~45M估算)，避免下载upx，改取tar.gz的裸二进制
         [ "$zip_type" = 'upx' ] && store_raw_worth_it 47185920 && zip_type='tar.gz'
@@ -104,6 +126,12 @@ core_webget(){
     #校验内核
     if [ "$?" = 0 ];then
         core_check "$TMPDIR/Coretmp.$zip_type"
+        _core_rc=$?
+        if [ "$_core_rc" = 0 ] && [ "$oix_core" = "ON" ] && [ -n "$OIX_DOWNLOADED_ARCH" ]; then
+            oix_core_arch="$OIX_DOWNLOADED_ARCH"
+            setconfig oix_core_arch "$oix_core_arch"
+        fi
+        return "$_core_rc"
     else
         rm -f "$TMPDIR/Coretmp.$zip_type"
         return 1

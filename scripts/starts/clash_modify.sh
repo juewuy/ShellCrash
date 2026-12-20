@@ -229,16 +229,16 @@ add_custom_inbounds_and_rules() {
 }
 
 preserve_geodata_yaml() {
-    #保留订阅规则依赖的Geo数据设置，本地自定义同名配置优先
+    #保留订阅规则依赖的Geo数据及托管配置顶层设置，本地自定义同名配置优先
     : >"$TMPDIR"/geodata_base.yaml
     : >"$TMPDIR"/geodata.yaml
-    for char in geodata-mode geodata-loader geosite-matcher geo-auto-update geo-update-interval geox-url; do
+    for char in geodata-mode geodata-loader geosite-matcher geo-auto-update geo-update-interval geox-url profile oix lgbm-auto-update lgbm-url lgbm-update-interval; do
         awk -v key="$char" '
             /^[^[:space:]#]/ { emit = ($0 ~ ("^" key ":")) }
             emit { print }
         ' "$core_config" >>"$TMPDIR"/geodata_base.yaml
     done
-    for char in geodata-mode geodata-loader geosite-matcher geo-auto-update geo-update-interval geox-url; do
+    for char in geodata-mode geodata-loader geosite-matcher geo-auto-update geo-update-interval geox-url profile oix lgbm-auto-update lgbm-url lgbm-update-interval; do
         grep -qE "^$char:" "$CRASHDIR"/yamls/user.yaml "$CRASHDIR"/yamls/others.yaml 2>/dev/null && continue
         awk -v key="$char" '
             /^[^[:space:]#]/ { emit = ($0 ~ ("^" key ":")) }
@@ -283,9 +283,15 @@ merger_yaml() {
 
 test_yaml() {
     #测试自定义配置文件
-    "$TMPDIR"/CrashCore -t -d "$BINDIR" -f "$TMPDIR"/config.yaml >/dev/null
+    _test_out=$(
+        [ -f "$CRASHDIR"/libs/oix_tools.sh ] && {
+            . "$CRASHDIR"/libs/oix_tools.sh
+            oix_export_env
+        }
+        "$TMPDIR"/CrashCore -t -d "$BINDIR" -f "$TMPDIR"/config.yaml 2>&1
+    )
     if [ "$?" != 0 ]; then
-        logger "$("$TMPDIR"/CrashCore -t -d "$BINDIR" -f "$TMPDIR"/config.yaml | grep -Eo 'error.*=.*')" 31
+        logger "$(printf '%s\n' "$_test_out" | grep -Eo 'error.*=.*')" 31
         logger "自定义配置文件校验失败！将使用基础配置文件启动！" 33
         logger "错误详情请参考 "$TMPDIR"/error.yaml 文件！" 33
         mv -f "$TMPDIR"/config.yaml "$TMPDIR"/error.yaml >/dev/null 2>&1

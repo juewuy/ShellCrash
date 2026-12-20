@@ -33,8 +33,13 @@ check_update(){ #检查更新工具
 }
 update_core(){ #自动更新内核
     #检查版本
-    check_update bin/version
-    crash_v_new=$(eval echo \$${crashcore}_v)
+    if [ "$oix_core" = "ON" ]; then
+        . "$CRASHDIR"/libs/oix_tools.sh
+        crash_v_new=$(oix_get_latest_version 2>/dev/null)
+    else
+        check_update bin/version
+        crash_v_new=$(eval echo \$${crashcore}_v)
+    fi
     if [ -z "$crash_v_new" -o "$crash_v_new" = "$core_v" ];then
         task_logger "$TASK_CMD_CORE_SKIP"
         return 0
@@ -129,7 +134,7 @@ web_save_auto(){
     . "$CRASHDIR"/libs/web_save.sh && web_save
 }
 update_config() { #更新订阅并重启
-    . "$CRASHDIR"/starts/core_config.sh get_core_config && "$CRASHDIR"/start.sh start
+    . "$CRASHDIR"/starts/core_config.sh && get_core_config && "$CRASHDIR"/start.sh start
 }
 hotupdate() { #热更新订阅
     . "$CRASHDIR"/starts/core_config.sh && get_core_config &&

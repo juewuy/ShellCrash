@@ -22,7 +22,11 @@ upgrade() {
             checkupdate
         fi
         [ -z "$core_v" ] && core_v=$crashcore
-        core_v_new=$(eval echo \$"$crashcore"_v)
+        if [ "$oix_core" = "ON" ]; then
+            core_v_new=$oix_v
+        else
+            core_v_new=$(eval echo \$"$crashcore"_v)
+        fi
         top_box "\033[30;47m$UPG_TITLE\033[0m" \
             "" \
             "$UPG_CUR_DIR_SPACE(\033[32m$CRASHDIR\033[0m)：\033[36m$(dir_avail "$CRASHDIR" -h)\033[0m"
@@ -120,6 +124,10 @@ checkupdate() {
     }
     if [ "$?" = "0" ]; then
         . "$TMPDIR"/version_new 2>/dev/null
+        if [ "$oix_core" = "ON" ] || [ "$oix_mode" = "ON" ]; then
+            . "$CRASHDIR"/libs/oix_tools.sh
+            oix_v=$(oix_get_latest_version 2>/dev/null || true)
+        fi
     else
         content_line "\033[31m$UPG_CHECK_FAIL\033[0m"
         separator_line "="
@@ -378,13 +386,18 @@ checkcustcore() {
             content_line "\033[31m$UPG_CORE_NOT_FOUND\033[0m"
             separator_line "="
             sleep 1
+            rm -rf "$TMPDIR"/core.list
+            return 1
         fi
     else
         content_line "\033[31m$UPG_CORE_CHECK_FAIL_HINT\033[0m"
         separator_line "="
         sleep 1
+        rm -rf "$TMPDIR"/core.list
+        return 1
     fi
     rm -rf "$TMPDIR"/core.list
+    return 0
 }
 
 # 自定义内核
@@ -409,6 +422,7 @@ setcustcore() {
             "3) \033[36mSagerNet/sing-box\033[32m@release\033[0m$UPG_CUSTOM_CORE_MENU_OFFICIAL" \
             "4) \033[36mDustinWin/mihomo\033[0m$UPG_CUSTOM_CORE_MENU_MULTI" \
             "5) \033[36mDustinWin/sing-boxr\033[0m$UPG_CUSTOM_CORE_MENU_MULTI" \
+            "6) \033[36mvernesong/mihomo-oix\033[32m@Pre-Alpha\033[0m$UPG_CUSTOM_CORE_MENU_OIX" \
             "9) $UPG_CUSTOM_CORE_LINK_MENU" \
             "" \
             "0) $COMMON_BACK"
@@ -421,37 +435,57 @@ setcustcore() {
             project=MetaCubeX/mihomo
             api_tag=latest
             crashcore=meta
+            oix_core=''
             checkcustcore
             ;;
         2)
             project=vernesong/mihomo
             api_tag=Prerelease-Alpha
             crashcore=meta
+            oix_core=''
             checkcustcore
             ;;
         3)
             project=SagerNet/sing-box
             api_tag=latest
             crashcore=singbox
+            oix_core=''
             checkcustcore
             ;;
         4)
             project=DustinWin/proxy-tools
             api_tag=mihomo
             crashcore=meta
+            oix_core=''
             checkcustcore
             ;;
         5)
             project=DustinWin/proxy-tools
             api_tag=sing-box
             crashcore=singboxr
+            oix_core=''
             checkcustcore
             ;;
         6)
             project=vernesong/mihomo-oix
             api_tag=Pre-Alpha
             crashcore=meta
-            checkcustcore
+            oix_core=ON
+            if ! checkcustcore; then
+                . "$CRASHDIR"/libs/oix_tools.sh
+                content_line "\033[33m$UPG_OIX_MIRROR_FALLBACK\033[0m"
+                if oix_install_core; then
+                    content_line "\033[32m${UPG_CORE_DOWNLOAD_OK_TEXT_PREFIX}mihomo-oix${UPG_CORE_DOWNLOAD_OK_TEXT_SUFFIX}\033[0m"
+                    separator_line "="
+                    sleep 1
+                    core_new=clash
+                    switch_core
+                else
+                    content_line "\033[31m$UPG_CORE_DOWNLOAD_FAIL_TEXT\033[0m"
+                    separator_line "="
+                    sleep 1
+                fi
+            fi
             ;;
         9)
             comp_box "$UPG_CUSTOM_CORE_LINK_HINT" \
@@ -549,24 +583,32 @@ setcore() {
                 msg_alert -t 2 "\033[31m$UPG_CORE_ASUS_WARN\033[0m"
             }
             crashcore=meta
+            oix_core=''
+            oix_core_arch=''
             custcorelink=''
             getcore
             break
             ;;
         2)
             crashcore=singboxr
+            oix_core=''
+            oix_core_arch=''
             custcorelink=''
             getcore
             break
             ;;
         3)
             crashcore=singbox
+            oix_core=''
+            oix_core_arch=''
             custcorelink=''
             getcore
             break
             ;;
         4)
             crashcore=clash
+            oix_core=''
+            oix_core_arch=''
             custcorelink=''
             getcore
             break

@@ -103,11 +103,19 @@ EOF
 set_udp_buffer_limit
 #执行条件任务
 [ -s "$TASKCFGDIR"/bfstart ] && . "$TASKCFGDIR"/bfstart
+#准备oixCloud持久化密钥目录
+if [ -n "$OIX_TOKEN" ]; then
+    [ -z "$OIX_DEVICE_KEY_DIR" ] && OIX_DEVICE_KEY_DIR="$CRASHDIR"/configs/oix
+    [ -d "$OIX_DEVICE_KEY_DIR" ] || {
+        mkdir -p "$OIX_DEVICE_KEY_DIR" 2>/dev/null
+        chmod 700 "$OIX_DEVICE_KEY_DIR" 2>/dev/null
+    }
+fi
 #检查内核配置文件
 if [ ! -f "$core_config" ]; then
-    if [ -n "$Url" -o -n "$Https" ]; then
+    if [ -n "$Url" -o -n "$Https" -o -n "$OIX_TOKEN" ]; then
         logger "未找到配置文件，正在下载！" 33
-        . "$CRASHDIR"/starts/core_config.sh && get_core_config
+        . "$CRASHDIR"/starts/core_config.sh && get_core_config || exit 1
     else
         logger "未找到配置文件链接，请先导入配置文件！" 31
         exit 1
