@@ -45,9 +45,18 @@ tunfix() {
     ln -sf "$CRASHDIR"/tools/tun.ko "$ko_dir"/tun.ko
 }
 tproxyfix() {
-    sed -i 's/sysctl -w net.bridge.bridge-nf-call-ip/#sysctl -w net.bridge.bridge-nf-call-ip/g' /etc/init.d/qca-nss-ecm
-    sysctl -w net.bridge.bridge-nf-call-iptables=0
-    sysctl -w net.bridge.bridge-nf-call-ip6tables=0
+    sed -i \
+        -e 's/#*sysctl -w net\.bridge\.bridge-nf-call-iptables=[0-9]*/sysctl -w net.bridge.bridge-nf-call-iptables=0/g' \
+        -e 's/#*sysctl -w net\.bridge\.bridge-nf-call-ip6tables=[0-9]*/sysctl -w net.bridge.bridge-nf-call-ip6tables=0/g' \
+        -e 's/net\.bridge\.bridge-nf-call-iptables=1/net.bridge.bridge-nf-call-iptables=0/g' \
+        -e 's/net\.bridge\.bridge-nf-call-ip6tables=1/net.bridge.bridge-nf-call-ip6tables=0/g' \
+        /etc/init.d/qca-nss-ecm
+    [ -f /etc/sysctl.d/qca-nss-ecm.conf ] && sed -i \
+        -e 's/^net\.bridge\.bridge-nf-call-iptables=[0-9]*/net.bridge.bridge-nf-call-iptables=0/g' \
+        -e 's/^net\.bridge\.bridge-nf-call-ip6tables=[0-9]*/net.bridge.bridge-nf-call-ip6tables=0/g' \
+        /etc/sysctl.d/qca-nss-ecm.conf
+    sysctl -w net.bridge.bridge-nf-call-iptables=0 >/dev/null 2>&1
+    sysctl -w net.bridge.bridge-nf-call-ip6tables=0 >/dev/null 2>&1
 }
 auto_clean() {
     #自动清理升级备份文件夹
