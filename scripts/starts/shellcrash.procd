@@ -8,7 +8,8 @@ USE_PROCD=1
 #获取目录
 CRASHDIR=$(cat /etc/profile | grep CRASHDIR | awk -F "\"" '{print $2}')
 [ -z "$CRASHDIR" ] && CRASHDIR=$(cat ~/.bashrc | grep CRASHDIR | awk -F "\"" '{print $2}')
-. "$CRASHDIR"/configs/command.env #加载启动命令和启动目录
+. "$CRASHDIR"/configs/directories.env #加载启动目录
+. "$CRASHDIR"/configs/command.env #加载启动命令
 
 start_service() {
 	if [ -n "$(cat $CRASHDIR/configs/ShellCrash.cfg | grep 'firewall_area=5')" ]; then
@@ -28,7 +29,8 @@ start_service() {
 			procd_set_param stdout 0
 			procd_close_instance
 			#启动结束执行
-			"$CRASHDIR"/starts/afstart.sh &
+			#关闭rc.common的procd锁，避免后台子进程继承fd 1000导致停止服务死锁
+			"$CRASHDIR"/starts/afstart.sh 1000>&- &
 		fi
 	fi
 }
