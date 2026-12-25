@@ -38,6 +38,19 @@
     [ -n "$(ip route list | grep utun)" ] && ip -6 route add default dev utun table $((table + 1)) 2>/dev/null
     [ "$redir_mod" != "Redir" ] && ip -6 rule add fwmark $fwmark table $((table + 1)) 2>/dev/null
 }
+#Tproxy模式需要关闭rp_filter与src_valid_mark
+#否则内核源地址校验会复用fwmark将源地址查进local表，导致局域网流量被误判为martian source而丢弃
+[ "$redir_mod" = "Tproxy" ] && {
+	for conf in /proc/sys/net/ipv4/conf/*/src_valid_mark /proc/sys/net/ipv4/conf/*/rp_filter; do
+		[ -f "$conf" ] && echo 0 > "$conf" 2>/dev/null
+	done
+	[ "$ipv6_redir" = "ON" ] && {
+		for conf in /proc/sys/net/ipv6/conf/*/src_valid_mark /proc/sys/net/ipv6/conf/*/rp_filter; do
+			[ -f "$conf" ] && echo 0 > "$conf" 2>/dev/null
+		done
+	}
+	logger "已关闭src_valid_mark与rp_filter以适配Tproxy模式" 0
+}
 #判断代理用途
 [ "$firewall_area" = 2 -o "$firewall_area" = 3 ] && local_proxy=true
 [ "$firewall_area" = 1 -o "$firewall_area" = 3 -o "$firewall_area" = 5 ] && {

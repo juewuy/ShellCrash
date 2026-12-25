@@ -8,7 +8,7 @@ start_legacy(){
     else
         _oix_su_prefix="unset OIX_TOKEN OIX_DEVICE_KEY_DIR OIX_CLIENT; "
     fi
-    if ckcmd su && grep -q 'shellcrash:x:0:7890' /etc/passwd;then
+    if ckcmd su && grep -q '^shellcrash:[x!]:0:7890:' /etc/passwd;then
         su shellcrash -c "${_oix_su_prefix}unset LD_PRELOAD LD_AUDIT DYLD_INSERT_LIBRARIES; $_nohup $1 >/dev/null 2>&1 & echo \$! > /tmp/ShellCrash/$2.pid"
     elif ckcmd setsid; then
         (
