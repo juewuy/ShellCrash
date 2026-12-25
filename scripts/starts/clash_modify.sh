@@ -300,8 +300,10 @@ merger_yaml() {
         yaml_user="$TMPDIR"/user.yaml
         #set和user去重,且优先使用user.yaml
         cp -f "$TMPDIR"/set.yaml "$TMPDIR"/set_bak.yaml
-        for char in mode allow-lan log-level tun experimental external-ui-url interface-name dns store-selected unified-delay; do
-            [ -n "$(grep -E "^$char" $yaml_user)" ] && sed -i "/^$char/d" "$TMPDIR"/set.yaml
+        for char in mode allow-lan log-level ipv6 tun experimental external-ui-url interface-name dns store-selected unified-delay; do
+            if grep -Eq "^${char}[[:space:]]*:" "$yaml_user"; then
+                sed -i "/^${char}:/d" "$TMPDIR"/set.yaml
+            fi
         done
     }
     [ -s "$TMPDIR"/dns.yaml ] && yaml_dns="$TMPDIR"/dns.yaml
