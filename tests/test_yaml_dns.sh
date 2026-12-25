@@ -99,6 +99,72 @@ cat "$test_tmp/provider-rules.out" "$test_tmp/provider-dns.out" >"$test_tmp/prov
 [ "$(grep -c '^dns:' "$test_tmp/provider-config.out")" = 1 ] ||
     fail 'provider output has duplicate dns keys'
 
+# Exercise the actual route DNS writer, including its final merge into dns.yaml.
+(
+    CRASHDIR="$test_tmp/crash"
+    TMPDIR="$test_tmp/run"
+    mkdir -p "$CRASHDIR/libs" "$CRASHDIR/yamls" "$TMPDIR"
+    cp "$(dirname "$0")/../scripts/libs/yaml_dns.sh" "$CRASHDIR/libs/"
+    . "$(dirname "$0")/../scripts/starts/clash_modify.sh"
+
+    core_config="$CRASHDIR/yamls/config.yaml"
+    user_config="$CRASHDIR/yamls/user.yaml"
+    dns="$TMPDIR/dns.yaml"
+    ipv6_dns=OFF firewall_area=1 db_port=9999 redir_mod=Redir
+    ecs_subnet=OFF sniffer=OFF dns_port=1053
+    fakeip4=198.18.0.0/15 fakeip6=2001:2::/64
+    dns_nameserver=223.5.5.5 dns_fallback=8.8.8.8
+    dns_resolver=223.5.5.5 dns_proxy_server=223.5.5.5
+
+    render_dns() {
+        crashcore=$1 dns_mod=$2 dns_protect=$3 dns_failover=$4
+        rm -f "$dns"
+        # The last optional clashpre check returns false for Mihomo.
+        prepare_clash_base_config || :
+        [ "$(grep -c '^dns:' "$dns")" = 1 ] || fail 'missing or duplicate dns'
+        for key in fallback fallback-filter fallback-lazy-query; do
+            [ "$(grep -c "^  $key:" "$dns")" = 1 ] || fail "missing or duplicate $key"
+        done
+    }
+
+    : >"$core_config"
+    render_dns meta route ON ON
+    assert_contains '  fallback: [ 223.5.5.5 ]' "$dns"
+
+    cat >"$core_config" <<'EOF'
+dns:
+  nameserver-policy: {"+.example.test": [1.1.1.1]}
+  fallback: [9.9.9.9]
+  fallback-filter: {geoip: true}
+  fallback-lazy-query: false
+EOF
+    render_dns meta route ON ON
+    assert_contains '  nameserver: [ 8.8.8.8 ]' "$dns"
+    assert_contains '  fallback: [ 223.5.5.5 ]' "$dns"
+    assert_contains '    geoip: false' "$dns"
+    assert_contains '  fallback-lazy-query: true' "$dns"
+    assert_contains '"+.example.test": [1.1.1.1]' "$dns"
+
+    # When any gate is off, leave all subscription fallback values intact.
+    check_passthrough() {
+        render_dns "$@"
+        assert_contains '  fallback: [9.9.9.9]' "$dns"
+        assert_contains '  fallback-filter: {geoip: true}' "$dns"
+        assert_contains '  fallback-lazy-query: false' "$dns"
+    }
+    check_passthrough meta route ON OFF
+    check_passthrough meta route OFF ON
+    check_passthrough meta mix ON ON
+    check_passthrough clash route ON ON
+
+    # A partial user override wins without removing the other generated fields.
+    printf '%s\n' 'dns:' '  fallback: [8.8.4.4]' >"$user_config"
+    render_dns meta route ON ON
+    assert_contains '  fallback: [8.8.4.4]' "$dns"
+    assert_contains '    geoip: false' "$dns"
+    assert_contains '  fallback-lazy-query: true' "$dns"
+)
+
 # The one-click encrypted DNS preset must keep the resolver as IP literals.
 assert_not_contains "dns_resolver='https://" "$(dirname "$0")/../scripts/menus/dns.sh"
 assert_contains "dns_resolver='223.5.5.5, 2400:3200::1'" "$(dirname "$0")/../scripts/menus/dns.sh"

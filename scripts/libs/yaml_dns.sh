@@ -263,6 +263,9 @@ yaml_dns_merge() {
         close(file)
     }
     function managed_key(key) {
+        # Only override subscription fallback fields when route failover emits them.
+        if (key == "fallback" || key == "fallback-filter" || key == "fallback-lazy-query")
+            return ("managed" SUBSEP key in entry)
         return key == "enable" || key == "listen" || key == "use-hosts" ||
             key == "ipv6" || key == "default-nameserver" || key == "direct-nameserver" ||
             key == "enhanced-mode" || key == "fake-ip-range" || key == "fake-ip-range6" ||

@@ -84,7 +84,7 @@ EOF
   nameserver: [ $dns_final ]
 EOF
             if [ "$crashcore" = "meta" ] && [ "$dns_mod" = "route" ] && [ "$dns_protect" != "OFF" ] && [ "$dns_failover" = "ON" ]; then
-                cat >>"$TMPDIR"/dns.yaml <<EOF
+                cat >>"$TMPDIR"/managed-dns.yaml <<EOF
   fallback: [ $dns_nameserver ]
   fallback-filter:
     geoip: false
