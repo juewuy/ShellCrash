@@ -128,6 +128,7 @@ ckstatus() {
         checkport
     fi
     corename=$(echo $crashcore | sed 's/singboxr/SingBoxR/' | sed 's/singbox/SingBox/' | sed 's/clash/Clash/' | sed 's/meta/Mihomo/')
+    [ "$oix_core" = "ON" ] && [ "$crashcore" = "meta" ] && corename='Mihomo-oix'
     # [ "$firewall_area" = 5 ] && corename='转发'
     [ -f "$TMPDIR"/debug.log -o -f "$CRASHDIR"/debug.log -a -n "$PID" ] && auto="\033[33m$MENU_AUTOSTART_DEBUG\033[0m"
 

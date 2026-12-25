@@ -53,6 +53,8 @@ start)
         FragmentPath=$(systemctl show -p FragmentPath shellcrash | sed 's/FragmentPath=//')
         [ -f "$FragmentPath" ] && {
             sed -i "s#^ExecStart=.*#ExecStart=$COMMAND >/dev/null#" "$FragmentPath"
+            grep -q '^EnvironmentFile=.*oix\.env' "$FragmentPath" ||
+                sed -i "s#^ExecStart=#EnvironmentFile=-$CRASHDIR/configs/oix.env\nExecStart=#" "$FragmentPath"
             systemctl daemon-reload
         }
         systemctl start shellcrash.service || . "$CRASHDIR"/starts/start_error.sh
@@ -115,6 +117,10 @@ debug)
     fi
     stop_firewall >/dev/null                          #清理路由策略
     bfstart
+    [ -f "$CRASHDIR"/libs/oix_tools.sh ] && {
+        . "$CRASHDIR"/libs/oix_tools.sh
+        oix_export_env
+    }
     if [ -n "$2" ]; then
         if echo "$crashcore" | grep -q 'singbox'; then
             sed -i "s/\"level\": \"info\"/\"level\": \"$2\"/" "$TMPDIR"/jsons/log.json 2>/dev/null

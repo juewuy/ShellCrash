@@ -37,7 +37,7 @@ start_core() {
         . "$CRASHDIR/menus/providers_$CORE_TYPE.sh" && gen_providers
 
         comp_box "\033[33m$START_NO_CORE_CFG_TRY_GEN\033[0m"
-    elif [ -s "$core_config" ] || [ -n "$Url" ] || [ -n "$Https" ]; then
+    elif [ -s "$core_config" ] || [ -n "$Url" ] || [ -n "$Https" ] || [ -n "$OIX_TOKEN" ]; then
         "$CRASHDIR/start.sh" start
 
         # 循环检测服务启动状态

@@ -3,6 +3,10 @@ if [ "$start_old" != "ON" ] && ckcmd journalctl; then
     journalctl -u shellcrash >"$TMPDIR"/core_test.log
 else
     PID=$(pidof CrashCore) && [ -n "$PID" ] && kill -9 "$PID" >/dev/null 2>&1
+    [ -f "$CRASHDIR"/libs/oix_tools.sh ] && {
+        . "$CRASHDIR"/libs/oix_tools.sh
+        oix_export_env
+    }
     ${COMMAND} >"$TMPDIR"/core_test.log 2>&1 &
     sleep 2
     kill $! >/dev/null 2>&1

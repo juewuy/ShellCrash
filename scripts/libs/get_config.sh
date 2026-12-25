@@ -5,6 +5,7 @@
 [ -f "$CRASHDIR"/configs/directories.env ] && . "$CRASHDIR"/configs/directories.env >/dev/null 2>&1
 . "$CRASHDIR"/configs/command.env >/dev/null 2>&1
 . "$CRASHDIR"/configs/ShellCrash.cfg
+[ -f "$CRASHDIR"/configs/oix.env ] && . "$CRASHDIR"/configs/oix.env 2>/dev/null
 
 [ -z "$mix_port" ] && mix_port=7890
 [ -z "$redir_port" ] && redir_port=7892

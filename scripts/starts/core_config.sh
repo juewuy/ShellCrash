@@ -27,7 +27,43 @@ gen_ua(){  #自动生成ua
     }
     [ "$user_agent" = "none" ] && unset user_agent
 }
+oix_get_core_config() { #通过mihomo-oix内核获取oixCloud托管配置
+    crashcore=meta
+    target=clash
+    format=yaml
+    core_config="$CRASHDIR/yamls/config.yaml"
+    core_config_new="$TMPDIR/${target}_config.${format}"
+    url_type=''
+    echo "-----------------------------------------------"
+    logger "正在通过 mihomo-oix 内核获取 oixCloud 托管配置文件…………" 36
+    rm -rf "$core_config_new"
+    if ! oix_fetch_config "$core_config_new"; then
+        echo "-----------------------------------------------"
+        logger "oixCloud 托管配置文件获取失败：${OIX_LAST_ERROR}" 31
+        [ "$OIX_LAST_CODE" = "auth" ] && logger "Access Token 无效或已过期，请前往 6 -> f 重新登录！" 33
+        echo "-----------------------------------------------"
+        return 1
+    fi
+    . "$CRASHDIR"/starts/clash_config_check.sh
+    check_config
+    if [ -s "$core_config" ]; then
+        if compare "$core_config_new" "$core_config"; then
+            rm -f "$core_config_new"
+        else
+            mv -f "$core_config" "$core_config".bak && mv -f "$core_config_new" "$core_config"
+        fi
+    else
+        mv -f "$core_config_new" "$core_config"
+    fi
+    echo -e "\033[32m已成功获取 oixCloud 托管配置文件！\033[0m"
+    return 0
+}
 get_core_config() { #下载内核配置文件
+    . "$CRASHDIR"/libs/oix_tools.sh
+    if oix_is_managed; then
+        oix_get_core_config
+        return $?
+    fi
     [ -z "$rule_link" ] && rule_link=1
     [ -z "$server_link" ] || [ $server_link -gt $(grep -aE '^4' "$CRASHDIR"/configs/servers_${i18n}.list | wc -l) ] && server_link=1
     Server=$(grep -aE '^3|^4' "$CRASHDIR"/configs/servers_${i18n}.list | sed -n ""$server_link"p" | awk '{print $3}')
