@@ -149,8 +149,12 @@ fi
     }
 }
 #添加shellcrash用户
-[ "$firewall_area" = 2 ] || [ "$firewall_area" = 3 ] || [ "$(cat /proc/1/comm)" = "systemd" ] &&
-    ! grep -q '^shellcrash:[^:]*:0:' /etc/passwd 2>/dev/null && {
+fallback_user='shellcrash:!:0:7890::/nonexistent:'
+if grep -qx 'shellcrash:x:0:7890:::' /etc/passwd; then
+    # util-linux su 要求主目录非空；仅迁移旧脚本写入的完整记录
+    sed -i "s|^shellcrash:x:0:7890:::$|$fallback_user|" /etc/passwd || exit 1
+elif { [ "$firewall_area" = 2 ] || [ "$firewall_area" = 3 ] || [ "$(cat /proc/1/comm)" = "systemd" ]; } &&
+    ! grep -q '^shellcrash:[^:]*:0:' /etc/passwd 2>/dev/null; then
     ckcmd userdel && userdel shellcrash 2>/dev/null
     sed -i '/0:7890/d' /etc/passwd
     sed -i '/x:7890/d' /etc/group
@@ -158,9 +162,9 @@ fi
         useradd shellcrash -u 7890
         sed -Ei s/7890:7890/0:7890/g /etc/passwd
     else
-        echo "shellcrash:x:0:7890:::" >>/etc/passwd
+        printf '%s\n' "$fallback_user" >>/etc/passwd || exit 1
     fi
-}
+fi
 #加载系统内核组件
 [ "$redir_mod" = "Tun" -o "$redir_mod" = "Mix" ] && ckcmd modprobe && modprobe tun 2>/dev/null
 #清理debug日志
