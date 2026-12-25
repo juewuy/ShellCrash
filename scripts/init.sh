@@ -98,7 +98,9 @@ else
     . "$DIRECTORIES_FILE"
 fi
 [ -f "$COMMAND_FILE" ] || : > "$COMMAND_FILE"
-if [ -n "$(grep 'crashcore=singbox' "$CFG_PATH")" ]; then
+if [ -n "$(grep 'crashcore=concord' "$CFG_PATH")" ]; then
+    COMMAND='"$TMPDIR/CrashCore run -d $BINDIR -c $TMPDIR/config.yaml"'
+elif [ -n "$(grep 'crashcore=singbox' "$CFG_PATH")" ]; then
     COMMAND='"$TMPDIR/CrashCore run -D $BINDIR -C $TMPDIR/jsons"'
 else
     COMMAND='"$TMPDIR/CrashCore -d $BINDIR -f $TMPDIR/config.yaml"'

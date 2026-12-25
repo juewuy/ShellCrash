@@ -65,8 +65,15 @@ gen_providers() {
     cut -c 1- "$TMPDIR"/providers/providers.yaml "$TMPDIR"/providers/proxy-groups.yaml "$TMPDIR"/providers/rules.yaml "$TMPDIR"/providers/dns.yaml >"$TMPDIR"/config.yaml
     rm -rf "$TMPDIR"/providers
     # 调用内核测试
-    . "$CRASHDIR"/starts/check_core.sh && check_core && "$TMPDIR"/CrashCore -t -d "$BINDIR" -f "$TMPDIR"/config.yaml
-    if [ "$?" = 0 ]; then
+	if [ "$crashcore" = concord ];then
+		. "$CRASHDIR"/starts/check_core.sh && check_core && _test_out=$(
+            "$TMPDIR"/CrashCore -t -c "$TMPDIR"/config.yaml 2>&1
+        )
+        printf '%s\n' "$_test_out" | grep -Fq '"warnings":[]' && _test_status=0 || _test_status=1
+	else
+		. "$CRASHDIR"/starts/check_core.sh && check_core && "$TMPDIR"/CrashCore -t -d "$BINDIR" -f "$TMPDIR"/config.yaml && _test_status=$?
+	fi
+    if [ "$_test_status" = 0 ]; then
         msg_alert "\033[32m$PROVIDERS_GEN_OK\033[0m"
         mkdir -p "$CRASHDIR"/yamls
         mv -f "$TMPDIR"/config.yaml "$CRASHDIR"/yamls/config.yaml

@@ -721,6 +721,8 @@ debug() {
                 kill $! >/dev/null 2>&1 &
             }
             wait
+        elif echo "$crashcore" | grep -q 'concord'; then
+            "$TMPDIR"/CrashCore -t -c "$TMPDIR"/config.yaml
         else
             "$TMPDIR"/CrashCore -t -d "$BINDIR" -f "$TMPDIR"/config.yaml
         fi

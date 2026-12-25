@@ -345,11 +345,14 @@ checkcustcore() {
     content_line "\033[32m$UPG_CORE_GET_LINK_TITLE\033[0m"
     webget "$TMPDIR"/github_api https://api.github.com/repos/"${project}"/releases/"${api_url}"
     if [ "$?" = 0 ]; then
-        release_tag=$(cat "$TMPDIR"/github_api | grep '"tag_name":' | awk -F '"' '{print $4}')
+        release_tag=$(cat "$TMPDIR"/github_api | grep '"tag_name":' | awk -F '"' '{print $4}' | sed 's/+/./')
         release_date=$(cat "$TMPDIR"/github_api | grep '"published_at":' | awk -F '"' '{print $4}')
         update_date=$(cat "$TMPDIR"/github_api | grep '"updated_at":' | head -n 1 | awk -F '"' '{print $4}')
-        echo "$cpucore" | grep -q 'mips' && cpu_type=mips || cpu_type=$cpucore
-        cat "$TMPDIR"/github_api | grep "browser_download_url" | grep -oE "https://github.com/${project}/releases/download.*linux.*${cpu_type}.*\.(gz|upx)\"$" | sed 's/"//' >"$TMPDIR"/core.list
+		cpu_type="$cpucore"
+        echo "$cpucore" | grep -q 'mips' && cpu_type=mips
+		echo "$cpucore" | grep -q 'arm64' && cpu_type='(arm64|aarch64)'
+		echo "$cpucore" | grep -q 'amd64' && cpu_type='(amd64|x86_64)'
+        cat "$TMPDIR"/github_api | grep "browser_download_url" | grep -oE "https://github.com/${project}/releases/download.*${cpu_type}.*\.(gz|upx)\"$" | grep linux | sed 's/"//' >"$TMPDIR"/core.list
         rm -rf "$TMPDIR"/github_api
 
         if [ -s "$TMPDIR"/core.list ]; then
@@ -426,6 +429,7 @@ setcustcore() {
             "4) \033[36mDustinWin/mihomo\033[0m$UPG_CUSTOM_CORE_MENU_MULTI" \
             "5) \033[36mDustinWin/sing-boxr\033[0m$UPG_CUSTOM_CORE_MENU_MULTI" \
             "6) \033[36mvernesong/mihomo-oix\033[32m@Pre-Alpha\033[0m$UPG_CUSTOM_CORE_MENU_OIX" \
+			"7) \033[36mconcord-net/concord\033[32m@release\033[0m$UPG_CUSTOM_CORE_MENU_OFFICIAL" \
             "9) $UPG_CUSTOM_CORE_LINK_MENU" \
             "" \
             "0) $COMMON_BACK"
@@ -490,6 +494,13 @@ setcustcore() {
                 fi
             fi
             ;;
+        7)
+            project=concord-net/concord
+            api_tag=latest
+            crashcore=concord
+            oix_core=''
+            checkcustcore
+            ;;		
         9)
             comp_box "$UPG_CUSTOM_CORE_LINK_HINT" \
                 "$UPG_CUSTOM_CORE_LINK_HINT2" \

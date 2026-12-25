@@ -71,7 +71,7 @@ set_core_config() {
             ;;
         b)
             if [ -s "$CRASHDIR"/configs/providers.cfg ] || [ -s "$CRASHDIR"/configs/providers_uri.cfg ]; then
-                if [ "$crashcore" = meta ] || [ "$crashcore" = singboxr ]; then
+                if [ "$crashcore" = meta ] || [ "$crashcore" = singboxr ] || [ "$crashcore" = concord ]; then
                     . "$CRASHDIR"/menus/providers.sh
                     providers
                 else

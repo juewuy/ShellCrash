@@ -11,8 +11,9 @@ prepare_clash_base_config() {
     fi
     external="external-controller: ${clash_controller_address:-0.0.0.0}:$db_port"
     if [ "$redir_mod" = "Mix" -o "$redir_mod" = "Tun" ]; then
-        [ "$crashcore" = 'meta' ] && tun_meta=', device: utun, auto-route: false, auto-detect-interface: false'
-        tun="tun: {enable: true, stack: mips$tun_meta}"
+        [ "$crashcore" = 'meta' ] && tun_stack='mips, device: utun, auto-route: false, auto-detect-interface: false'
+		[ "$crashcore" = 'concord' ] && tun_stack='system, device: utun, auto-route: false, auto-detect-interface: false'
+        tun="tun: {enable: true, stack: $tun_stack}"
     else
         tun='tun: {enable: false}'
     fi
@@ -323,15 +324,26 @@ merger_yaml() {
 
 test_yaml() {
     #测试自定义配置文件
-    _test_out=$(
-        [ -f "$CRASHDIR"/libs/oix_tools.sh ] && {
-            . "$CRASHDIR"/libs/oix_tools.sh
-            oix_export_env
-        }
-        "$TMPDIR"/CrashCore -t -d "$BINDIR" -f "$TMPDIR"/config.yaml 2>&1
-    )
-    if [ "$?" != 0 ]; then
-        logger "$(printf '%s\n' "$_test_out" | grep -Eo 'error.*=.*')" 31
+    [ -f "$CRASHDIR"/libs/oix_tools.sh ] && {
+        . "$CRASHDIR"/libs/oix_tools.sh
+        oix_export_env
+    }
+    if [ "$crashcore" = concord ]; then
+		#清理不兼容字段
+		sed -i '/external-ui-url:/d' "$TMPDIR"/config.yaml
+		sed -i '/use-system-hosts:/d' "$TMPDIR"/config.yaml
+        _test_out=$(
+            "$TMPDIR"/CrashCore -t -c "$TMPDIR"/config.yaml 2>&1
+        )
+        printf '%s\n' "$_test_out" | grep -Fq '"warnings":[]' && _test_status=0 || _test_status=1
+    else
+        _test_out=$(
+            "$TMPDIR"/CrashCore -t -d "$BINDIR" -f "$TMPDIR"/config.yaml 2>&1
+        )
+        _test_status=$?
+    fi
+    if [ "$_test_status" != 0 ]; then
+        logger "$(printf '%s\n' "$_test_out" | grep -iEo 'error.*=.*|.*ERROR.*|.*FATAL.*|warnings.*')" 31
         logger "自定义配置文件校验失败！将使用基础配置文件启动！" 33
         logger "错误详情请参考 "$TMPDIR"/error.yaml 文件！" 33
         mv -f "$TMPDIR"/config.yaml "$TMPDIR"/error.yaml >/dev/null 2>&1
