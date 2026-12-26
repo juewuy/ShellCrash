@@ -99,7 +99,7 @@ else
 fi
 [ -f "$COMMAND_FILE" ] || : > "$COMMAND_FILE"
 if [ -n "$(grep 'crashcore=concord' "$CFG_PATH")" ]; then
-    COMMAND='"$TMPDIR/CrashCore run -d $BINDIR -c $TMPDIR/config.yaml"'
+    COMMAND='"$TMPDIR/CrashCore run -d $BINDIR -c $BINDIR/config.yaml"'
 elif [ -n "$(grep 'crashcore=singbox' "$CFG_PATH")" ]; then
     COMMAND='"$TMPDIR/CrashCore run -D $BINDIR -C $TMPDIR/jsons"'
 else

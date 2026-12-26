@@ -332,6 +332,11 @@ test_yaml() {
 		#清理不兼容字段
 		sed -i '/external-ui-url:/d' "$TMPDIR"/config.yaml
 		sed -i '/use-system-hosts:/d' "$TMPDIR"/config.yaml
+		if ip -6 rule add pref 32765 table main >/dev/null 2>&1; then
+            ip -6 rule del pref 32765 table main >/dev/null 2>&1
+        else
+            sed -i 's/^ipv6:.*/ipv6: false/g' "$TMPDIR"/config.yaml
+        fi
         _test_out=$(
             "$TMPDIR"/CrashCore -t -c "$TMPDIR"/config.yaml 2>&1
         )
@@ -357,7 +362,11 @@ test_yaml() {
 
 finalize_clash_yaml() {
     #建立软连接
-    [ ""$TMPDIR"" = ""$BINDIR"" ] || ln -sf "$TMPDIR"/config.yaml "$BINDIR"/config.yaml 2>/dev/null || cp -f "$TMPDIR"/config.yaml "$BINDIR"/config.yaml
+		if [ "$TMPDIR" = "$BINDIR" ] && [ "$crashcore" != concord ];then
+            ln -sf "$TMPDIR"/config.yaml "$BINDIR"/config.yaml 2>/dev/null
+		else
+            cp -f "$TMPDIR"/config.yaml "$BINDIR"/config.yaml 2>/dev/null
+		fi
     #清理缓存
     for char in $yaml_char set set_bak dns managed-dns original-dns user-dns user hosts geodata geodata_base; do
         rm -f "$TMPDIR"/${char}.yaml

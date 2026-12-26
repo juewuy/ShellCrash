@@ -53,9 +53,9 @@ core_check(){
     if [ -n "$sbcheck" ] && (unset LD_PRELOAD LD_AUDIT DYLD_INSERT_LIBRARIES; "$TMPDIR"/core_new -h 2>&1) | grep -q 'sing-box'; then
         v=$(unset LD_PRELOAD LD_AUDIT DYLD_INSERT_LIBRARIES; "$TMPDIR"/core_new version 2>/dev/null | grep version | awk '{print $3}')
         COMMAND='"$TMPDIR/CrashCore run -D $BINDIR -C $TMPDIR/jsons"'
-    elif [ "$crashcore" = concord ] && (unset LD_PRELOAD LD_AUDIT DYLD_INSERT_LIBRARIES; "$TMPDIR"/core_new -h 2>&1) | grep -q '\-t';then
+    elif [ "$crashcore" = concord ];then
         v=$(unset LD_PRELOAD LD_AUDIT DYLD_INSERT_LIBRARIES; "$TMPDIR"/core_new --version 2>/dev/null)
-        COMMAND='"$TMPDIR/CrashCore run -d $BINDIR -c $TMPDIR/config.yaml"'
+        COMMAND='"$TMPDIR/CrashCore run -d $BINDIR -c $BINDIR/config.yaml"'
     else
         v=$(unset LD_PRELOAD LD_AUDIT DYLD_INSERT_LIBRARIES; "$TMPDIR"/core_new -v 2>/dev/null | head -n 1 | sed 's/ linux.*//;s/.* //')
         COMMAND='"$TMPDIR/CrashCore -d $BINDIR -f $TMPDIR/config.yaml"'
