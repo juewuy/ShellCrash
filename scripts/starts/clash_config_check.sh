@@ -7,7 +7,10 @@ check_config() { #检查clash配置文件
     if [ ! -s "$TMPDIR"/proxies.yaml ]; then
         sed -n 's/^proxies:[[:space:]]*\[\(.*\)\][[:space:]]*$/  - \1/p' "$core_config_new" >"$TMPDIR"/proxies.yaml
     fi
-    if ! grep -Eq 'server:|server":|server'\'':' "$TMPDIR"/proxies.yaml && ! grep -q 'proxy-providers:' "$core_config_new"; then
+    #空的proxy-providers不算有效，条目中至少应有type、url、path或payload
+    if ! grep -Eq 'server:|server":|server'\'':' "$TMPDIR"/proxies.yaml &&
+        ! sed -n '/^proxy-providers:/,/^[a-z]/ { /^proxy-providers:/p; /^[a-z]/!p; }' "$core_config_new" |
+            grep -Eq "^[^#]*(type|url|path|payload)[\"']?:"; then
         echo "-----------------------------------------------"
         logger "获取到了配置文件【$core_config_new】，但似乎并不包含正确的节点信息！" 31
         cat "$TMPDIR"/proxies.yaml
