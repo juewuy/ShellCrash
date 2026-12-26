@@ -130,7 +130,11 @@ catpac                                       #生成pac文件
 #内核及内核配置文件检查
 [ "$CRASHDIR" != "$BINDIR" ] && {
     mkdir -p "$BINDIR"/providers
-    ln -sf "$CRASHDIR"/providers/* "$BINDIR"/providers/
+    if [ "$crashcore" != "concord" ];then
+        ln -sf "$CRASHDIR"/providers/* "$BINDIR"/providers/
+	else
+	    cp -f "$CRASHDIR"/providers/* "$BINDIR"/providers/
+	fi
 }
 if echo "$crashcore" | grep -q 'singbox'; then
     . "$CRASHDIR"/starts/singbox_check.sh && singbox_check
@@ -144,6 +148,8 @@ else
     . "$CRASHDIR"/starts/clash_check.sh && clash_check
     if [ "$disoverride" != "1" ]; then
         . "$CRASHDIR"/starts/clash_modify.sh && modify_yaml
+    elif [ "$crashcore" = concord ];then
+		cp -f "$core_config" "$TMPDIR"/config.yaml 2>/dev/null
     else
         ln -sf "$core_config" "$TMPDIR"/config.yaml
     fi
