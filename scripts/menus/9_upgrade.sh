@@ -236,7 +236,8 @@ setcoretype() {
         btm_box "1) Mihomo(Meta)" \
             "2) Singbox-reF1nd" \
             "3) Singbox" \
-            "4) Clash" \
+            "4) Concord" \
+			"5) Clash" \
             "" \
             "0) $COMMON_BACK"
         read -r -p "$COMMON_INPUT> " num
@@ -252,6 +253,9 @@ setcoretype() {
             crashcore=singbox
             ;;
         4)
+            crashcore=concord
+            ;;
+        5)
             crashcore=clash
             ;;
         *)

@@ -144,7 +144,7 @@ ckstatus() {
     [ ! -x "$CRASHDIR"/start.sh ] && chmod +x "$CRASHDIR"/start.sh
 
     # 检查/tmp内核文件
-    for file in $(ls /tmp | grep -v [/$] | grep -v ' ' | grep -Ev ".*(zip|7z|tar)$" | grep -iE 'CrashCore|^clash$|^clash-linux.*|^mihomo.*|^sing.*box'); do
+    for file in $(ls /tmp | grep -v [/$] | grep -v ' ' | grep -Ev ".*(zip|7z|tar)$" | grep -iE 'CrashCore|^clash$|^clash-linux.*|^mihomo.*|^sing.*box|concord'); do
 		local tmp_file="/tmp/$file"
         comp_box "$MENU_TMP_CORE_FOUND \033[36m$tmp_file\033[0m" \
             "$MENU_TMP_CORE_ASK"
