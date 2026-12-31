@@ -323,13 +323,16 @@ getcore() {
         separator_line "="
         sleep 1
         switch_core
+        core_upgrade_old=$crashcore
         ;;
     1)
+        crashcore=$core_upgrade_old
         content_line "\033[31m$UPG_CORE_DOWNLOAD_FAIL_TEXT\033[0m"
         separator_line "="
         [ -z "$custcorelink" ] && error_down
         ;;
     *)
+        crashcore=$core_upgrade_old
         content_line "\033[31m$UPG_CORE_DOWNLOAD_VERIFY_FAIL_TEXT\033[0m"
         content_line "\033[31m$UPG_CORE_DOWNLOAD_VERIFY_HINT_TEXT\033[0m"
         separator_line "="
@@ -557,6 +560,8 @@ setziptype() {
 
 # 内核选择菜单
 setcore() {
+    # 内核替换成功前保留当前类型，失败时由 getcore 回滚
+    core_upgrade_old=$crashcore
     while true; do
         # 获取核心及版本信息
         [ -z "$crashcore" ] && crashcore="unknow"

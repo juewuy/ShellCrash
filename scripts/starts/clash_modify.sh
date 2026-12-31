@@ -17,7 +17,7 @@ prepare_clash_base_config() {
     else
         tun='tun: {enable: false}'
     fi
-    exper='experimental: {ignore-resolve-fail: true, interface-name: en0}'
+    exper=''
     #Meta内核专属配置
     [ "$crashcore" = 'meta' ] && {
         [ -z "$(grep 'PROCESS' "$CRASHDIR"/yamls/*.yaml)" ] && find_process='find-process-mode: "off"'

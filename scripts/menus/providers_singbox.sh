@@ -126,7 +126,7 @@ EOF
         "timeout": "3s"
       },
 	  "override_dialer": {
-        "domain_resolver": "$dns_proxy_server"
+        "domain_resolver": "dns_resolver"
 	  },
       "override_tls": {
         "enabled": true,
