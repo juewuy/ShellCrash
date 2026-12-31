@@ -79,6 +79,7 @@ tools() {
         grep -qE "^\s*[^#].*otapredownload" /etc/crontabs/root >/dev/null 2>&1 && mi_update=$TOOLS_DISABLE || mi_update=$TOOLS_ENABLE
         [ "$mi_mi_autoSSH" = "$TOOLS_CONFIGURED" ] && mi_mi_autoSSH_type=32m$TOOLS_CONFIGURED || mi_mi_autoSSH_type=31m$COMMON_UNSET
         [ -f "$CRASHDIR"/tools/tun.ko ] && mi_tunfix=32mON || mi_tunfix=31mOFF
+        [ -f "$CRASHDIR"/tools/lib_tproxy.tar.gz ] && mi_tproxyfix=32mON || mi_tproxyfix=31mOFF
         comp_box "\033[30;47m$TOOLS_TITLE\033[0m" \
             "" \
             "\033[33m$TOOLS_WARN_COMPAT\033[0m" \
@@ -91,6 +92,7 @@ tools() {
         [ -x /usr/sbin/otapredownload ] && content_line "${TOOLS_MENU_MI_UPDATE_ITEM_PREFIX}\033[33m$mi_update\033[0m${TOOLS_MENU_MI_UPDATE_ITEM_SUFFIX}"
         [ "$systype" = "mi_snapshot" ] && content_line "${TOOLS_MENU_MI_AUTO_SSH_ITEM_PREFIX}\033[$mi_mi_autoSSH_type \033[0m${TOOLS_MENU_MI_AUTO_SSH_ITEM_SUFFIX}"
         [ "$systype" = "mi_snapshot" ] && content_line "${TOOLS_MENU_MI_TUN_FIX_ITEM_PREFIX}\033[$mi_tunfix \033[0m${TOOLS_MENU_MI_TUN_FIX_ITEM_SUFFIX}"
+        [ "$systype" = "mi_snapshot" ] && content_line "${TOOLS_MENU_MI_TPROXY_FIX_ITEM_PREFIX}\033[$mi_tproxyfix \033[0m${TOOLS_MENU_MI_TPROXY_FIX_ITEM_SUFFIX}"
         btm_box "" \
             "0) $COMMON_BACK"
         read -r -p "$COMMON_INPUT> " num
@@ -179,6 +181,39 @@ tools() {
                             content_line "\033[32m$TOOLS_TUN_OK\033[0m"
                     else
                         content_line "\033[31m$TOOLS_TUN_FAIL\033[0m"
+                    fi
+                    separator_line "="
+                else
+                    continue
+                fi
+            else
+                msg_alert "\033[31m$TOOLS_DEVICE_NOT_NEED\033[0m"
+            fi
+            ;;
+        9)
+            if [ -f "$CRASHDIR"/tools/lib_tproxy.tar.gz ]; then
+                comp_box "$TOOLS_DISABLE_FIX_CONFIRM"
+                btm_box "$TOOLS_YES" \
+                    "$TOOLS_NO_BACK"
+                read -r -p "$TOOLS_SELECT_PROMPT" res
+                [ "$res" = 1 ] && {
+                    rm -rf "$CRASHDIR"/tools/lib_tproxy.tar.gz
+                    msg_alert "\033[33m$TOOLS_PATCH_REMOVED\033[0m"
+                }
+            elif [ "$systype" = "mi_snapshot" ]; then
+                comp_box "\033[33m$TOOLS_TPROXY_WARN1\033[0m"
+                btm_box "$TOOLS_ACCEPT_RISK" \
+                    "0) $COMMON_BACK"
+                read -r -p "$TOOLS_SELECT_PROMPT" res
+                if [ "$res" = 1 ]; then
+                    line_break
+                    separator_line "="
+                    content_line "$TOOLS_TPROXY_CONNECTING"
+                    get_bin "$TMPDIR"/lib_tproxy.tar.gz bin/fix/lib_tproxy.tar.gz
+                    if [ "$?" = "0" ] && mv -f "$TMPDIR"/lib_tproxy.tar.gz "$CRASHDIR"/tools/lib_tproxy.tar.gz; then
+                        content_line "\033[32m$TOOLS_TPROXY_OK\033[0m"
+                    else
+                        content_line "\033[31m$TOOLS_TPROXY_FAIL\033[0m"
                     fi
                     separator_line "="
                 else

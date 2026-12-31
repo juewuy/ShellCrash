@@ -1,6 +1,7 @@
 #!/bin/sh
 set -e
 
+. /etc/ShellCrash/configs/directories.env
 . /etc/ShellCrash/configs/command.env
 if [ -f /etc/ShellCrash/configs/oix.env ]; then
     . /etc/ShellCrash/configs/oix.env
