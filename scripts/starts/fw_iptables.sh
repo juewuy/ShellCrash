@@ -212,6 +212,11 @@ start_iptables() { #iptables配置总入口
         }
     }
     [ "$redir_mod" = "Tproxy" ] && {
+        if [ -f "$CRASHDIR"/tools/lib_tproxy.tar.gz ] && [ ! -f "$TMPDIR"/xtlib/libxt_TPROXY.so ]; then
+            mkdir -p "$TMPDIR"/xtlib
+            tar -zxf "$CRASHDIR"/tools/lib_tproxy.tar.gz -C "$TMPDIR"/xtlib
+        fi
+        [ -f "$TMPDIR"/xtlib/libxt_TPROXY.so ] && export XTABLES_LIBDIR="$TMPDIR"/xtlib
         modprobe xt_TPROXY >/dev/null 2>&1
         JUMP="TPROXY --on-port $tproxy_port --tproxy-mark $fwmark" #跳转劫持的具体命令
         if $iptable -j TPROXY -h 2>/dev/null | grep -q '\--on-port'; then
