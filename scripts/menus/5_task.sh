@@ -27,7 +27,7 @@ set_cron() {
         cronset "$cron_time$task_name" "$task_txt"
         msg_alert -t 0 "$TASK5_TASK_PREFIX$cron_time$task_name$TASK5_TASK_ADDED"
     fi
-    unset week hour min
+    unset week week_des hour min
     sleep 1
 }
 
@@ -179,10 +179,11 @@ task_type() {
             "$TASK5_WEEK_HINT2" \
             "$TASK5_WEEK_HINT3"
         read -r -p "$TASK5_WEEK_INPUT> " week
-        # week=`echo ${week/7/0}` # 把7换成0
+        [ "$week" = "7" ] && week=0 #BusyBox crond 不支持 dow=7（报错后仍通配调度），归一化为 0（周日）
+        week_des=$week
+        [ "$week" = "0" ] && week_des=日
         read -r -p "$TASK5_HOUR_INPUT1> " hour
-        cron_time="$TASK5_CRON_WEEK$week$TASK5_CRON_WEEK2$hour$TASK5_OCLOCK"
-        # cron_time=`echo ${cron_time/周0/周日}` # 把0换成日
+        cron_time="$TASK5_CRON_WEEK$week_des$TASK5_CRON_WEEK2$hour$TASK5_OCLOCK"
         [ -n "$week" ] && [ -n "$hour" ] && set_cron
         ;;
     2)
