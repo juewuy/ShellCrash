@@ -303,7 +303,7 @@ check_systype() {
 	[ -d "/jffs" ] && {
 		systype=asusrouter # Asus Firmware
 		[ -f "/jffs/.asusrouter" ] && initdir='/jffs/.asusrouter'
-		[ -d "/jffs/scripts" ] && initdir='/jffs/scripts/nat-start'
+		[ -d "/jffs/scripts" ] && initdir='/jffs/scripts/services-start'
 	}
 	[ -f "/data/etc/crontabs/root" ] && systype=mi_snapshot # Xiaomi device
 	[ -w "/var/mnt/cfg/firewall" ] && systype=ng_snapshot   # NETGEAR device

@@ -8,6 +8,8 @@ profile=/etc/profile
 . "$CRASHDIR"/libs/set_profile.sh
 . "$CRASHDIR"/libs/set_cron.sh
 . "$CRASHDIR"/configs/ShellCrash.cfg
+#启动钩子可能因固件重载服务而再次触发，已有核心时不要重复 start。
+[ -n "$(pidof CrashCore 2>/dev/null)" ] && exit 0
 #padavan和华硕环境变量目录设置
 if [ -d "/etc/storage/clash" -o -d "/etc/storage/ShellCrash" ]; then
     i=1
