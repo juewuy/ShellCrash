@@ -151,7 +151,13 @@ case "$1" in
     [1-9][0-9][0-9])
         task_command=$(cat "$CRASHDIR"/task/task_${i18n}.list "$TASKCFGDIR"/task.user 2>/dev/null | grep "$1" | awk -F '#' '{print $2}')
         task_name=$(cat "$CRASHDIR"/task/task_${i18n}.list "$TASKCFGDIR"/task.user 2>/dev/null | grep "$1" | awk -F '#' '{print $3}')
-        #task_logger "任务$task_name 开始执行"
+        # 已安装的 cron 仍使用任务 ID 103。只在服务运行时重启，
+        # 避免定时任务重新启动已停止的服务；主旁转发模式没有内核进程。
+        if [ "$1" = 103 ] && ! pidof CrashCore >/dev/null 2>&1 &&
+            ! { [ "$firewall_area" = 5 ] && ip route show table "$table" default 2>/dev/null | grep -q '^default '; }; then
+            task_logger "$TASK_CMD_EXEC_PREFIX$2$TASK_CMD_RESTART_SKIP"
+            exit 0
+        fi
         eval $task_command && task_res="$TASK_CMD_RES_OK" || task_res="$TASK_CMD_RES_FAIL"
         task_logger "$TASK_CMD_EXEC_PREFIX$2$TASK_CMD_EXEC_MID$task_res"
     ;;
