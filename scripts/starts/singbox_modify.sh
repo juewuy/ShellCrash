@@ -74,8 +74,7 @@ generate_basic_jsons() {
 		  "detour": "GLOBAL"
 		},
 		{
-		  "tag": "detour_direct",
-		  "detour": "DIRECT"
+		  "tag": "detour_direct"
 		}
 	  ]
 	}
