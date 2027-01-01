@@ -9,7 +9,7 @@
 [ -d "/jffs" ] && { #华硕固件
     systype=asusrouter
     [ -f "/jffs/.asusrouter" ] && initdir='/jffs/.asusrouter'
-    [ -d "/jffs/scripts" ] && initdir='/jffs/scripts/nat-start'
+    [ -d "/jffs/scripts" ] && initdir='/jffs/scripts/services-start'
     #华硕启用jffs
     nvram set jffs2_scripts="1"
     nvram commit
@@ -131,6 +131,10 @@ fi
 #梅林/Padavan额外设置
 [ -n "$initdir" ] && {
     touch "$initdir"
+    #梅林的 nat-start 会在每次 NAT 规则重载时执行，不能作为开机启动入口。
+    #升级旧版本时同时移除旧入口，避免 general_init.sh 被重复调用。
+    [ "$systype" = "asusrouter" ] && [ "$initdir" = "/jffs/scripts/services-start" ] &&
+        [ -f "/jffs/scripts/nat-start" ] && sed -i '/ShellCrash初始化/'d "/jffs/scripts/nat-start"
     sed -i '/ShellCrash初始化/'d "$initdir"
     echo "$CRASHDIR/starts/general_init.sh & #ShellCrash初始化脚本" >>"$initdir"
     chmod 755 "$CRASHDIR"/starts/general_init.sh

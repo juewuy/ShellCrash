@@ -303,7 +303,7 @@ check_systype() {
 	[ -d "/jffs" ] && {
 		systype=asusrouter #华硕固件
 		[ -f "/jffs/.asusrouter" ] && initdir='/jffs/.asusrouter'
-		[ -d "/jffs/scripts" ] && initdir='/jffs/scripts/nat-start'
+		[ -d "/jffs/scripts" ] && initdir='/jffs/scripts/services-start'
 	}
 	[ -f "/data/etc/crontabs/root" ] && systype=mi_snapshot #小米设备
 	[ -w "/var/mnt/cfg/firewall" ] && systype=ng_snapshot   #NETGEAR设备
