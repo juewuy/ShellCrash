@@ -344,6 +344,7 @@ getcore() {
     esac
 }
 
+# 自定义内核
 checkcustcore() {
     [ "$api_tag" = "latest" ] && api_url=latest || api_url="tags/$api_tag"
     # 通过githubapi获取内核信息
@@ -359,7 +360,7 @@ checkcustcore() {
         echo "$cpucore" | grep -q 'mips' && cpu_type=mips
 		echo "$cpucore" | grep -q 'arm64' && cpu_type='(arm64|aarch64)'
 		echo "$cpucore" | grep -q 'amd64' && cpu_type='(amd64|x86_64)'
-        cat "$TMPDIR"/github_api | grep "browser_download_url" | grep -oE "https://github.com/${project}/releases/download.*${cpu_type}.*\.(gz|upx)\"$" | grep linux | sed 's/"//' >"$TMPDIR"/core.list
+        cat "$TMPDIR"/github_api | grep "browser_download_url" | grep -oE "https://github.com/${project}/releases/download.*${cpu_type}.*(gz|upx|musl)\"$" | grep linux | sed 's/"//' >"$TMPDIR"/core.list
         rm -rf "$TMPDIR"/github_api
 
         if [ -s "$TMPDIR"/core.list ]; then
@@ -413,7 +414,6 @@ checkcustcore() {
     return 0
 }
 
-# 自定义内核
 setcustcore() {
     while true; do
         [ -z "$cpucore" ] && check_cpucore
@@ -436,7 +436,8 @@ setcustcore() {
             "4) \033[36mDustinWin/mihomo\033[0m$UPG_CUSTOM_CORE_MENU_MULTI" \
             "5) \033[36mDustinWin/sing-boxr\033[0m$UPG_CUSTOM_CORE_MENU_MULTI" \
             "6) \033[36mvernesong/mihomo-oix\033[32m@Pre-Alpha\033[0m$UPG_CUSTOM_CORE_MENU_OIX" \
-			"7) \033[36mconcord-net/concord\033[32m@release\033[0m$UPG_CUSTOM_CORE_MENU_OFFICIAL" \
+			"7) \033[36mConcord-net/concord\033[32m@release\033[0m$UPG_CUSTOM_CORE_MENU_OFFICIAL" \
+			#"8) \033[36mOxi-proxy/clash-rs\033[32m@release\033[0m$UPG_CUSTOM_CORE_MENU_OFFICIAL" 
             "9) $UPG_CUSTOM_CORE_LINK_MENU" \
             "" \
             "0) $COMMON_BACK"
@@ -508,7 +509,14 @@ setcustcore() {
             oix_core=''
             checkcustcore
             ;;		
-        9)
+        8)
+            project=oxi-proxy/clash-rs
+            api_tag=latest
+            crashcore=clashpre
+            oix_core=''
+            checkcustcore
+            ;;	
+		9)
             comp_box "$UPG_CUSTOM_CORE_LINK_HINT" \
                 "$UPG_CUSTOM_CORE_LINK_HINT2" \
                 "" \
