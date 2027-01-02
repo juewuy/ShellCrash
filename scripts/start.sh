@@ -74,7 +74,7 @@ stop)
     logger ShellCrash服务即将关闭......
     [ -n "$(pidof CrashCore)" ] && web_save #保存面板配置
     #清理定时任务
-    cronupdate awk 'NF && !/start_legacy_wd.sh|运行时每/' || exit 1
+    cronupdate awk 'NF && !/start_legacy_wd.sh|运行时每|ShellCrash-provider-dns/' || exit 1
     #停止tg_bot
     . "$CRASHDIR"/menus/bot_tg_service.sh && bot_tg_stop
     #多种方式结束进程
